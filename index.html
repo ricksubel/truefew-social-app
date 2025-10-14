@@ -1,0 +1,514 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrueFew — small circle. BIG VIBE!</title>
+
+  <!-- Favicon (TF-logo-white) -->
+  <link rel="icon" href="Assets/TF-logo-white.png" type="image/png">
+
+  <!-- Bootstrap CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <!-- Cropper.js (for photo resize/reposition) -->
+  <link href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" rel="stylesheet">
+
+  <!-- App Styles -->
+  <link rel="stylesheet" href="style.css">
+
+  <meta name="theme-color" content="#101317">
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <nav class="navbar navbar-expand-lg navbar-light tf-nav fixed-top">
+    <div class="container">
+  <a class="navbar-brand d-flex align-items-center gap-2" href="/Home" id="navHome">
+        <img src="Assets/TF-logo-black.png" alt="TF" class="tf-logo">
+        <span class="fw-bold">TrueFew</span>
+      </a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div id="nav" class="collapse navbar-collapse">
+        <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-3">
+            <li class="nav-item d-none d-lg-block">
+              <form id="profileSearchForm" class="d-flex align-items-center ms-3" onsubmit="return false;">
+                <input id="profileSearchInput" class="form-control form-control-sm" type="search" placeholder="Search profiles..." aria-label="Search profiles">
+              </form>
+            </li>
+          <li class="nav-item"><a class="nav-link btn btn-sm btn-outline-accent-gold" href="/DemoProfile" id="navViewDemo">View Demo</a></li>
+          <li class="nav-item"><a class="nav-link btn btn-sm btn-outline-accent-blue" href="#" data-bs-toggle="modal" data-bs-target="#createProfileModal" id="navCreateProfile">Create a Profile</a></li>
+          <li class="nav-item"><a class="nav-link btn btn-sm btn-outline-success" href="#" data-bs-toggle="modal" data-bs-target="#signInModal" id="navSignIn">Sign In</a></li>
+          <li class="nav-item d-none" id="navUserAvatarItem">
+            <a href="#" id="navUserAvatar" class="d-flex align-items-center gap-2" style="text-decoration: none;">
+              <span id="navUserName" class="fw-semibold" style="color: var(--tf-text-dark);"></span>
+              <img id="navUserAvatarImg" class="rounded-circle" width="40" height="40" alt="Profile" style="cursor: pointer; border: 2px solid #007bff;">
+            </a>
+          </li>
+          <li class="nav-item"><button class="nav-link btn btn-sm btn-outline-danger d-none" id="navSignOut">Sign Out</button></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- LANDING -->
+  <header id="landing" class="tf-landing d-flex align-items-center justify-content-center">
+    <div class="container text-center py-5">
+      <h1 class="display-4 fw-bold">TrueFew</h1>
+      <p class="lead">small circle. BIG VIBE!</p>
+      <div class="hero-buttons d-flex flex-column align-items-center" style="max-width:320px; ">
+        <div class="hero-top-row d-flex w-100 gap-2">
+          <a id="heroViewDemo" href="/DemoProfile" class="btn btn-outline-accent-orange btn-lg flex-fill">View Demo</a>
+          <button id="heroCreateProfile" class="btn btn-outline-accent-blue btn-lg flex-fill" data-bs-toggle="modal" data-bs-target="#createProfileModal">Create a Profile</button>
+        </div>
+        <div class="hero-bottom-row w-100 d-flex justify-content-center mt-2">
+          <button id="heroSignIn" class="btn btn-outline-success btn-lg w-50" data-bs-toggle="modal" data-bs-target="#signInModal">Sign In</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- PROFILE VIEW -->
+  <section id="profileView" class="container d-none" style="margin-top: calc(var(--tf-navbar-h) + 1.5rem); margin-bottom: 2rem;">
+    <div class="row justify-content-center">
+      <div class="col-12 col-lg-8">
+        <div class="card tf-card">
+          <div class="card-body">
+            <div class="d-flex align-items-center gap-3 mb-4">
+              <img id="pvAvatar" class="rounded-circle" width="120" height="120" alt="Profile Avatar">
+              <div class="flex-grow-1">
+                <h3 id="pvName" class="mb-1">—</h3>
+                <div id="pvLocation" class="text-muted mb-2">—</div>
+                <div id="pvDOB" class="text-muted small mb-2">—</div>
+                <button id="pvBackBtn" class="btn btn-sm btn-outline-secondary">Back to Dashboard</button>
+              </div>
+            </div>
+
+            <hr>
+
+            <div class="mb-3">
+              <h5 class="mb-2">Interests</h5>
+              <div id="pvInterests" class="d-flex flex-wrap gap-2"></div>
+            </div>
+
+            <div id="pvPostsSection" class="d-none">
+              <hr>
+              <h5 class="mb-3">Posts</h5>
+              <div id="pvPosts" class="d-flex flex-column gap-3"></div>
+            </div>
+
+            <div id="pvSignInPrompt" class="d-none text-center py-4">
+              <p class="text-muted mb-3">Sign in to view posts from this user</p>
+              <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#signInModal">Sign In</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD -->
+  <main id="dashboard" class="container tf-content d-none">
+    <div class="row g-4">
+      <!-- LEFT: Profile / Actions -->
+      <aside class="col-12 col-lg-3">
+        <div class="card tf-card">
+          <div class="card-body text-center">
+            <img id="profileAvatar" class="rounded-circle mb-3 mx-auto d-block" width="96" height="96" alt="Avatar">
+            <h5 id="profileName" class="mb-0">—</h5>
+            <div id="profileMeta" class="text-muted small mb-3">—</div>
+            <div class="d-grid gap-2">
+              <button class="btn btn-outline-primary" id="viewProfileBtn">View Profile</button>
+              <button class="btn btn-primary" id="editProfileBtn">Edit Profile</button>
+            </div>
+            <hr>
+            <div class="d-flex justify-content-between">
+              <span>Friend Requests</span>
+              <span class="badge text-bg-secondary" id="friendReqCount">0</span>
+            </div>
+            <div class="d-flex justify-content-between mt-2">
+              <span>Messages</span>
+              <span class="badge text-bg-secondary" id="msgCount">0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card tf-card mb-4">
+          <div class="card-header fw-semibold">Suggested Friends</div>
+          <ul class="list-group list-group-flush" id="suggestedFriends"></ul>
+        </div>
+      </aside>
+
+      <!-- CENTER: Composer + Feed -->
+      <section class="col-12 col-lg-6">
+        <!-- Composer -->
+        <div class="card tf-card mb-4 composer-card">
+          <div class="card-body">
+            <textarea id="postText" class="form-control mb-2" rows="3" placeholder="Share your thoughts..."></textarea>
+            <div class="d-flex flex-wrap gap-2">
+              <button class="btn btn-sm btn-outline-secondary" id="addPhotoBtn">
+                <i class="bi bi-image"></i> Photo
+              </button>
+              <button class="btn btn-sm btn-outline-secondary" id="addVideoBtn">
+                <i class="bi bi-play-circle"></i> YouTube/Vimeo
+              </button>
+              <button class="btn btn-sm btn-outline-secondary" id="addMusicBtn">
+                <i class="bi bi-music-note-beamed"></i> Spotify/Apple
+              </button>
+              <div class="ms-auto">
+                <button class="btn btn-sm btn-primary" id="publishBtn"><i class="bi bi-send-fill"></i></button>
+              </div>
+            </div>
+
+            <!-- Hidden Inputs for Media URLs -->
+            <input type="file" id="photoInput" accept="image/*" class="d-none">
+            <input type="file" id="photoInput" accept="image/*" multiple class="d-none">
+            <div id="photoPreviewGallery" class="d-flex flex-wrap gap-2 mt-2"></div>
+            <input type="url" id="videoUrlInput" placeholder="Add your video link" class="form-control form-control-sm mt-2 d-none">
+            <input type="url" id="musicUrlInput" placeholder="Add your music link" class="form-control form-control-sm mt-2 d-none">
+          </div>
+        </div>
+
+        <!-- FEED -->
+        <div id="feed" class="d-flex flex-column gap-4"></div>
+      </section>
+
+      <!-- RIGHT: Interest Filter + RSS News -->
+      <aside class="col-12 col-lg-3">
+        <div class="card tf-card mb-4">
+          <div class="card-body">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+              <h6 class="mb-0">Your Interests</h6>
+              <button class="btn btn-sm btn-outline-secondary" id="editInterestsBtn">Edit</button>
+            </div>
+            <div id="interestPills" class="tf-pill-row"></div>
+          </div>
+        </div>
+
+        <div class="card tf-card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">News for You</span>
+            <span id="newsCount" class="badge text-bg-secondary">0</span>
+          </div>
+          <div id="newsList" class="list-group list-group-flush tf-news"></div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- PROFILE SUMMARY MODAL (for navbar search results) -->
+  <div class="modal fade" id="profileSummaryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-body text-center">
+          <img id="psAvatar" src="Assets/TF-logo-black.png" class="rounded-circle mb-3" width="96" height="96">
+          <h5 id="psName">Name</h5>
+          <div id="psLocation" class="small text-muted mb-2">Location</div>
+          <div id="psInterests" class="small text-muted"></div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button class="btn btn-primary" id="psViewProfileBtn">View Profile</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE PROFILE MODAL -->
+  <div class="modal fade" id="createProfileModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Create Profile</h5>
+          <button class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="createProfileForm" novalidate>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">First Name *</label>
+                <input required class="form-control" name="firstName">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Last Name *</label>
+                <input required class="form-control" name="lastName">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Email *</label>
+                <input required type="email" class="form-control" name="email">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Password *</label>
+                <div class="input-group">
+                  <input required type="password" minlength="6" class="form-control" name="password" id="createPassword">
+                  <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('createPassword', this)">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Date of Birth *</label>
+                <input required type="date" class="form-control" name="dob">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">City *</label>
+                <input required class="form-control" name="city">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">State *</label>
+                <input required class="form-control" name="state">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Country *</label>
+                <input required class="form-control" name="country">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Profile Image *</label>
+                <input required type="file" accept="image/*" class="form-control" name="avatarFile" id="avatarFileInput">
+              </div>
+            </div>
+
+            <!-- Avatar Preview Section -->
+            <div id="avatarPreviewSection" class="mt-3 d-none">
+              <div class="d-flex align-items-center gap-3">
+                <div style="position: relative;">
+                  <img id="avatarPreview" src="" class="rounded-circle" width="96" height="96" alt="Avatar Preview" style="object-fit: cover; border: 2px solid #007bff;">
+                </div>
+                <div>
+                  <p class="mb-1 fw-semibold">Profile Photo Preview</p>
+                  <p class="text-muted small mb-2">This is how your profile picture will appear</p>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="editAvatarBtn">
+                    <i class="bi bi-pencil"></i> Edit Photo
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <hr class="my-4">
+
+            <h6 class="mb-2">Select Your Interests (min 5)</h6>
+            <div class="small text-muted mb-2">
+              Selected: <span id="interestCount">0</span> / 50
+            </div>
+            <div id="interestGrid" class="row g-2"></div>
+
+            <div class="form-text mt-2">* Required fields</div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" id="createProfileSubmit">Create Profile</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EDIT PROFILE MODAL -->
+  <div class="modal fade" id="editProfileModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Edit Profile</h5>
+          <button class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="editProfileForm" novalidate>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label">First Name</label>
+                <input class="form-control" name="firstName" id="editFirstName">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Last Name</label>
+                <input class="form-control" name="lastName" id="editLastName">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Date of Birth</label>
+                <input type="date" class="form-control" name="dob" id="editDob">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">City</label>
+                <input class="form-control" name="city" id="editCity">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">State</label>
+                <input class="form-control" name="state" id="editState">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Country</label>
+                <input class="form-control" name="country" id="editCountry">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Update Profile Image</label>
+                <input type="file" accept="image/*" class="form-control" name="avatarFile" id="editAvatarFileInput">
+              </div>
+            </div>
+
+            <!-- Current Avatar Preview -->
+            <div class="mt-3">
+              <p class="fw-semibold mb-2">Current Profile Photo</p>
+              <img id="editCurrentAvatar" src="" class="rounded-circle" width="96" height="96" alt="Current Avatar" style="object-fit: cover; border: 2px solid #007bff;">
+            </div>
+
+            <!-- New Avatar Preview Section -->
+            <div id="editAvatarPreviewSection" class="mt-3 d-none">
+              <div class="d-flex align-items-center gap-3">
+                <div style="position: relative;">
+                  <img id="editAvatarPreview" src="" class="rounded-circle" width="96" height="96" alt="New Avatar Preview" style="object-fit: cover; border: 2px solid #28a745;">
+                </div>
+                <div>
+                  <p class="mb-1 fw-semibold text-success">New Profile Photo Preview</p>
+                  <p class="text-muted small mb-2">This is how your updated profile picture will appear</p>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="editAvatarEditBtn">
+                    <i class="bi bi-pencil"></i> Edit Photo
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <hr class="my-4">
+
+            <h6 class="mb-2">Update Your Interests (min 5)</h6>
+            <div class="small text-muted mb-2">
+              Selected: <span id="editInterestCount">0</span> / 50
+            </div>
+            <div id="editInterestGrid" class="row g-2"></div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-success" id="updateProfileSubmit">Update Profile</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIGN IN MODAL -->
+  <div class="modal fade" id="signInModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Sign In</h5>
+          <button class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form id="signInForm" novalidate>
+            <div class="mb-3">
+              <label class="form-label">Email</label>
+              <input required type="email" class="form-control" name="email">
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Password</label>
+              <div class="input-group">
+                <input required type="password" class="form-control" name="password" id="signInPassword">
+                <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('signInPassword', this)">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" id="signInSubmit">Sign In</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHOTO CROP MODAL -->
+  <div class="modal fade" id="photoCropModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Adjust Photo</h5>
+          <button class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="d-flex flex-column align-items-center justify-content-center" style="min-height:500px;">
+            <div class="bg-light d-flex align-items-center justify-content-center" style="width:100%; max-width:700px; height:440px; border-radius:16px; overflow:hidden;">
+              <img id="cropImage" alt="Crop" style="max-width:100%; max-height:420px; display:block; margin:auto;">
+            </div>
+            <div class="btn-group mt-4" role="group" aria-label="Zoom and Edit Controls">
+              <button class="btn btn-outline-secondary btn-lg" id="cropZoomIn"><i class="bi bi-zoom-in"></i></button>
+              <button class="btn btn-outline-secondary btn-lg" id="cropZoomOut"><i class="bi bi-zoom-out"></i></button>
+              <button class="btn btn-outline-secondary btn-lg" id="cropRotate"><i class="bi bi-arrow-repeat"></i></button>
+              <button class="btn btn-outline-secondary btn-lg" id="cropReset"><i class="bi bi-arrow-counterclockwise"></i></button>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <div class="btn-group me-auto" role="group" aria-label="Zoom">
+            <button class="btn btn-outline-secondary btn-sm" id="cropZoomIn">+</button>
+            <button class="btn btn-outline-secondary btn-sm" id="cropZoomOut">−</button>
+            <button class="btn btn-outline-secondary btn-sm" id="cropRotate">Rotate</button>
+            <button class="btn btn-outline-secondary btn-sm" id="cropReset">Reset</button>
+          </div>
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button class="btn btn-primary" id="confirmCropBtn">Use Photo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TEMPLATES -->
+  <template id="postTemplate">
+    <div class="card tf-card">
+      <div class="card-body">
+        <div class="d-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center gap-2">
+            <img class="rounded-circle" width="40" height="40">
+            <div>
+              <div class="fw-semibold user-name"></div>
+              <div class="text-muted small time-ago"></div>
+            </div>
+          </div>
+          <div class="dropstart">
+            <button class="btn btn-sm btn-light" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="bi bi-three-dots"></i></button>
+            <ul class="dropdown-menu">
+              <li><button class="dropdown-item edit-post">Edit</button></li>
+              <li><button class="dropdown-item text-danger delete-post">Delete</button></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-3 post-text"></div>
+        <div class="mt-2 post-media"></div>
+
+        <div class="d-flex align-items-center gap-3 mt-3">
+          <button class="btn btn-sm btn-outline-primary like-btn"><i class="bi bi-heart"></i> <span class="like-count">0</span></button>
+          <button class="btn btn-sm btn-outline-secondary comment-btn"><i class="bi bi-chat"></i> <span class="comment-count">0</span></button>
+          <button class="btn btn-sm btn-outline-success share-btn"><i class="bi bi-share"></i></button>
+        </div>
+
+        <div class="mt-3 d-none comment-box">
+          <div class="input-group input-group-sm">
+            <input class="form-control comment-input" placeholder="Write a comment...">
+            <button class="btn btn-primary add-comment"><i class="bi bi-send-fill"></i></button>
+          </div>
+          <div class="mt-2 small comments"></div>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Bootstrap JS / Icons / CropperJS / App JS -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <script src="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.js"></script>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-storage-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="firebase-auth.js"></script>
+  <script src="news-feed.js"></script>
+
+  <script src="app.js"></script>
+</body>
+</html>
