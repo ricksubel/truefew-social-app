@@ -2,6 +2,63 @@
 
 const FirebaseAuth = {
 
+      // Accept a friend request
+      async acceptFriendRequest(currentUid, requesterUid) {
+        if (!window.db || !window.auth) {
+          return { success: false, error: 'Firebase not initialized. Running in demo mode.' };
+        }
+        try {
+          // Remove requesterUid from current user's friendRequests
+          await db.collection('users').doc(currentUid).update({
+            friendRequests: firebase.firestore.FieldValue.arrayRemove(requesterUid),
+            friends: firebase.firestore.FieldValue.arrayUnion(requesterUid)
+          });
+          // Add currentUid to requester's friends array
+          await db.collection('users').doc(requesterUid).update({
+            friends: firebase.firestore.FieldValue.arrayUnion(currentUid)
+          });
+          return { success: true };
+        } catch (error) {
+          console.error('Error accepting friend request:', error);
+          return { success: false, error: error.message };
+        }
+      },
+
+      // Reject a friend request
+      async rejectFriendRequest(currentUid, requesterUid) {
+        if (!window.db || !window.auth) {
+          return { success: false, error: 'Firebase not initialized. Running in demo mode.' };
+        }
+        try {
+          // Remove requesterUid from current user's friendRequests
+          await db.collection('users').doc(currentUid).update({
+            friendRequests: firebase.firestore.FieldValue.arrayRemove(requesterUid)
+          });
+          return { success: true };
+        } catch (error) {
+          console.error('Error rejecting friend request:', error);
+          return { success: false, error: error.message };
+        }
+      },
+    // Send a friend request to another user
+    async sendFriendRequest(senderUid, recipientUid) {
+      if (!window.db || !window.auth) {
+        return { success: false, error: 'Firebase not initialized. Running in demo mode.' };
+      }
+      try {
+        // Create a friend request document in friendRequests collection
+        await db.collection('friendRequests').add({
+          from: senderUid,
+          to: recipientUid,
+          status: 'pending',
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        return { success: true };
+      } catch (error) {
+        console.error('Error sending friend request:', error);
+        return { success: false, error: error.message };
+      }
+    },
   // Create new user account with email verification
   async createUser(formData, interests) {
     if (!window.auth) {

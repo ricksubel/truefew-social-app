@@ -25,9 +25,9 @@
   --tf-warning: #F5B841;        /* Warning Yellow */
   --tf-danger: #B3333C;         /* Danger Red */
   --tf-white: #FFFFFF;          /* White */
-  --tf-bg: #101317;             /* Dark background for dashboard */
-  --tf-surface: #171b21;        /* Surface */
-  --tf-card: #1c2129;           /* Cards */
+  --tf-bg: #FFFFFF;             /* Lt Background */
+  --tf-surface: #171b21;        /*Surface */
+  --tf-card: #FFFFFF;           /* Cards */
   --tf-primary: #3F8A91;        /* Primary action color (same as accent-blue) */
   --tf-muted: #93a1b3;          /* Muted text */
 }

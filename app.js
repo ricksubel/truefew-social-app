@@ -1,4 +1,3 @@
-
 /* TrueFew — Vanilla JS MVP (Demo mode)
    - Landing -> Create Profile / Sign In / View Demo
    - Demo dashboard with seeded user, feed CRUD, media embed, interests news
@@ -290,16 +289,28 @@ function setupProfileSearch() {
       dd.style.display = 'none';
       return;
     }
-    searchTimer = setTimeout(() => doProfileSearch(q, dd, searchInput), 350);
+    // Show loading state
+    dd.innerHTML = '<div class="list-group-item">Searching...</div>';
+    dd.style.display = 'block';
+    const rect = searchInput.getBoundingClientRect();
+    dd.style.top = (rect.bottom + window.scrollY) + 'px';
+    dd.style.left = rect.left + 'px';
+
+    searchTimer = setTimeout(async () => {
+      await doProfileSearch(q, dd, searchInput);
+    }, 350);
   });
 
   // Hide on blur
   searchInput.addEventListener('blur', () => setTimeout(() => dd.style.display = 'none', 200));
 }
 
-// Search profiles (stub - expand with real Firebase query in production)
-function doProfileSearch(query, dropdown, input) {
-  // Demo: search through suggested friends + demo user
+// Search profiles (searches both Firebase users and demo profiles)
+async function doProfileSearch(query, dropdown, input) {
+  const q = query.toLowerCase();
+  let matches = [];
+
+  // Always include demo profiles
   const mockProfiles = [
     {firstName: "Alex", lastName: "River", avatar: "https://i.pravatar.cc/150?img=15", city: "Atlanta", state: "GA", interests: ["Design","Music Production","Photography"], uid: "demo-1", dob: "1996-08-24"},
     {firstName: "Sam", lastName: "Wu", avatar: "https://i.pravatar.cc/150?img=12", city: "Seattle", state: "WA", interests: ["Photography","Running"], uid: "samwu", dob: "1995-03-15"},
@@ -307,12 +318,40 @@ function doProfileSearch(query, dropdown, input) {
     {firstName: "Riley", lastName: "Chen", avatar: "https://i.pravatar.cc/150?img=21", city: "Austin", state: "TX", interests: ["Fitness","Music Production"], uid: "rileychen", dob: "1994-11-08"},
   ];
 
-  const q = query.toLowerCase();
-  const matches = mockProfiles.filter(p =>
+  // Search mock profiles
+  const mockMatches = mockProfiles.filter(p =>
     p.firstName.toLowerCase().includes(q) ||
     p.lastName.toLowerCase().includes(q) ||
     p.interests.some(i => i.toLowerCase().includes(q))
   );
+  matches.push(...mockMatches);
+
+  // If Firebase is available, search real users too
+  if (window.db) {
+    try {
+      // Search by first name (case-insensitive search requires some workarounds)
+      const usersSnapshot = await db.collection('users').get();
+
+      usersSnapshot.forEach(doc => {
+        const user = doc.data();
+        const fullName = `${user.firstName} ${user.lastName}`.toLowerCase();
+        const matchesName = user.firstName.toLowerCase().includes(q) ||
+                           user.lastName.toLowerCase().includes(q) ||
+                           fullName.includes(q);
+        const matchesInterest = user.interests?.some(i => i.toLowerCase().includes(q));
+
+        if (matchesName || matchesInterest) {
+          // Don't include duplicates (check by uid)
+          if (!matches.find(m => m.uid === user.uid)) {
+            matches.push(user);
+          }
+        }
+      });
+    } catch (error) {
+      console.error('Error searching Firebase users:', error);
+      // Continue with just mock results
+    }
+  }
 
   dropdown.innerHTML = '';
 
@@ -322,7 +361,8 @@ function doProfileSearch(query, dropdown, input) {
     return;
   }
 
-  matches.forEach(p => {
+  // Limit to 10 results for better UX
+  matches.slice(0, 10).forEach(p => {
     const item = document.createElement('a');
     item.className = 'list-group-item list-group-item-action';
     item.href = '#';
@@ -371,14 +411,29 @@ function showProfileSummary(profile) {
 
 // Show full profile view
 function showProfileView(profile) {
+  // Store viewed profile for messaging
+  state.viewedProfile = profile;
+
   // Update URL to reflect profile being viewed
   const username = (profile.firstName + profile.lastName).replace(/\s+/g, '');
   if (location.hash !== `#/${username}`) {
     location.hash = `#/${username}`;
   }
 
-  // Update body styling for profile view - light background
-  document.body.classList.remove('demo-mode', 'tf-bg', 'landing-mode');
+  // Update body styling for profile view - keep same background as current mode
+  document.body.classList.remove('landing-mode');
+  // Keep demo-mode or tf-bg class based on current user
+  if (state.currentUser && state.currentUser.uid === 'demo-1') {
+    document.body.classList.add('demo-mode');
+    document.body.classList.remove('tf-bg');
+  } else if (state.currentUser && state.currentUser.uid !== 'demo-1') {
+    document.body.classList.add('tf-bg');
+    document.body.classList.remove('demo-mode');
+  } else {
+    // Not signed in - use demo mode styling
+    document.body.classList.add('demo-mode');
+    document.body.classList.remove('tf-bg');
+  }
 
   // Hide other views
   landing.classList.add('d-none');
@@ -397,6 +452,18 @@ function showProfileView(profile) {
     byId('pvDOB').textContent = `${age} years old`;
   } else {
     byId('pvDOB').textContent = '';
+  }
+
+  // Show/hide action buttons (only show if viewing someone else's profile and user is signed in)
+  const sendMsgBtn = byId('pvSendMessageBtn');
+  const addFriendBtn = byId('pvAddFriendBtn');
+
+  if (state.currentUser && profile.uid !== state.currentUser.uid) {
+    sendMsgBtn.classList.remove('d-none');
+    addFriendBtn.classList.remove('d-none');
+  } else {
+    sendMsgBtn.classList.add('d-none');
+    addFriendBtn.classList.add('d-none');
   }
 
   // Display interests as badges
@@ -766,19 +833,36 @@ function hydrateProfile(){
   byId("profileName").textContent = state.currentUser.firstName + " " + state.currentUser.lastName;
   byId("profileMeta").textContent = `${state.currentUser.city}, ${state.currentUser.state} • ${state.currentUser.country}`;
 
-  // Update Friend Requests badge
-  const friendReqCount = state.currentUser.friendRequests ?? 0;
+  // Update Friend Requests badge using count from friendRequests collection
   const friendReqBadge = byId("friendReqCount");
-  friendReqBadge.textContent = friendReqCount;
-  // Grey badge if 0, success (green) if has requests
-  friendReqBadge.className = friendReqCount > 0 ? 'badge text-bg-success' : 'badge text-bg-secondary';
+  if (state.currentUser && state.currentUser.uid) {
+    db.collection('friendRequests')
+      .where('to', '==', state.currentUser.uid)
+      .where('status', '==', 'pending')
+      .get()
+      .then(snapshot => {
+        const count = snapshot.size;
+        friendReqBadge.textContent = count;
+        friendReqBadge.className = count > 0 ? 'badge text-bg-success' : 'badge text-bg-secondary';
+      });
+  } else {
+    friendReqBadge.textContent = 0;
+    friendReqBadge.className = 'badge text-bg-secondary';
+  }
 
-  // Update Messages badge
-  const msgCount = state.currentUser.messages ?? 0;
-  const msgBadge = byId("msgCount");
-  msgBadge.textContent = msgCount;
-  // Grey badge if 0, success (green) if has messages
-  msgBadge.className = msgCount > 0 ? 'badge text-bg-success' : 'badge text-bg-secondary';
+  // Update Messages badge with real unread count
+  updateUnreadMessageCount();
+}
+
+// Updates the unread messages badge in the profile header
+function updateUnreadMessageCount() {
+  if (!state.currentUser) return;
+  const unreadCount = state.currentUser.unreadMessages ?? 0;
+  const msgBadge = byId("unreadMsgCount");
+  if (msgBadge) {
+    msgBadge.textContent = unreadCount;
+    msgBadge.className = unreadCount > 0 ? 'badge text-bg-danger' : 'badge text-bg-secondary';
+  }
 }
 
 // Suggested friends (overlap interests)
@@ -847,19 +931,12 @@ function renderSuggestedFriends(pool){
       // If we have Firebase and this is a real user (not demo), save to Firebase
       if (window.db && state.currentUser && state.currentUser.uid !== 'demo-1' && p.uid && !p.uid.startsWith('friend-')) {
         try {
-          // Create a friend request in Firestore
+          // Create a friend request in Firestore with only allowed fields
           await db.collection('friendRequests').add({
             from: state.currentUser.uid,
-            fromName: `${state.currentUser.firstName} ${state.currentUser.lastName}`,
-            fromAvatar: state.currentUser.avatar,
             to: p.uid,
             status: 'pending',
-            timestamp: firebase.firestore.FieldValue.serverTimestamp()
-          });
-
-          // Increment friend request count for the recipient
-          await db.collection('users').doc(p.uid).update({
-            friendRequests: firebase.firestore.FieldValue.increment(1)
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
           });
 
           log('Friend request sent to:', p.firstName || p.name);
@@ -1890,3 +1967,317 @@ byId("pvBackBtn").addEventListener("click", ()=>{
   }
   window.scrollTo({top: 0, behavior: 'smooth'});
 });
+
+// -------- Friend Requests Modal --------
+const friendRequestsModal = document.getElementById('friendRequestsModal');
+if (friendRequestsModal) {
+  friendRequestsModal.addEventListener('show.bs.modal', async () => {
+    const listContainer = document.getElementById('friendRequestsList');
+
+    if (!state.currentUser || state.currentUser.uid === 'demo-1') {
+      // Demo mode - show demo requests
+      listContainer.innerHTML = `
+        <div class="list-group-item">
+          <div class="d-flex align-items-center gap-3">
+            <img src="https://i.pravatar.cc/150?img=8" class="rounded-circle" width="48" height="48">
+            <div class="flex-grow-1">
+              <div class="fw-semibold">Taylor Smith</div>
+              <div class="small text-muted">Wants to connect with you</div>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-sm btn-success">Accept</button>
+              <button class="btn btn-sm btn-outline-secondary">Decline</button>
+            </div>
+          </div>
+        </div>
+        <div class="list-group-item">
+          <div class="d-flex align-items-center gap-3">
+            <img src="https://i.pravatar.cc/150?img=28" class="rounded-circle" width="48" height="48">
+            <div class="flex-grow-1">
+              <div class="fw-semibold">Jordan Martinez</div>
+              <div class="small text-muted">Wants to connect with you</div>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-sm btn-success">Accept</button>
+              <button class="btn btn-sm btn-outline-secondary">Decline</button>
+            </div>
+          </div>
+        </div>
+        <div class="list-group-item">
+          <div class="d-flex align-items-center gap-3">
+            <img src="https://i.pravatar.cc/150?img=45" class="rounded-circle" width="48" height="48">
+            <div class="flex-grow-1">
+              <div class="fw-semibold">Casey Johnson</div>
+              <div class="small text-muted">Wants to connect with you</div>
+            </div>
+            <div class="btn-group">
+              <button class="btn btn-sm btn-success">Accept</button>
+              <button class="btn btn-sm btn-outline-secondary">Decline</button>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // Load real friend requests from Firebase
+    listContainer.innerHTML = '<div class="list-group-item text-center"><div class="spinner-border spinner-border-sm"></div> Loading...</div>';
+
+    try {
+      const requestsSnapshot = await db.collection('friendRequests')
+        .where('to', '==', state.currentUser.uid)
+        .where('status', '==', 'pending')
+        .get();
+
+      if (requestsSnapshot.empty) {
+        listContainer.innerHTML = '<div class="list-group-item text-center text-muted">No friend requests</div>';
+        return;
+      }
+
+      listContainer.innerHTML = '';
+      requestsSnapshot.forEach(doc => {
+        const request = doc.data();
+        // Always fetch sender info for name/photo if missing
+        db.collection('users').doc(request.from).get().then(userDoc => {
+          let avatar = request.fromAvatar || '';
+          let name = request.fromName || '';
+          if (userDoc.exists) {
+            const user = userDoc.data();
+            avatar = user.avatar || avatar;
+            name = `${user.firstName || ''} ${user.lastName || ''}`.trim() || name;
+          }
+          const item = document.createElement('div');
+          item.className = 'list-group-item';
+          item.innerHTML = `
+            <div class="d-flex align-items-center gap-3">
+              <img src="${avatar}" class="rounded-circle" width="48" height="48">
+              <div class="flex-grow-1">
+                <div class="fw-semibold">${name}</div>
+                <div class="small text-muted">Wants to connect with you</div>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-sm btn-success" data-action="accept" data-request-id="${doc.id}">Accept</button>
+                <button class="btn btn-sm btn-outline-secondary" data-action="decline" data-request-id="${doc.id}">Decline</button>
+              </div>
+            </div>
+          `;
+
+          // Handle accept/decline
+          item.querySelectorAll('[data-action]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              const action = btn.dataset.action;
+              const requestId = btn.dataset.requestId;
+
+              btn.disabled = true;
+              btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+
+              try {
+                // Only allow receiver to accept/decline
+                if (state.currentUser.uid !== request.to) {
+                  throw new Error('Only the recipient can respond to this request.');
+                }
+                if (action === 'accept') {
+                  // Add sender to current user's friends array
+                  await db.collection('users').doc(state.currentUser.uid).update({
+                    friends: firebase.firestore.FieldValue.arrayUnion(request.from)
+                  });
+                  // To add current user to sender's friends array, use a Cloud Function
+                  // (see functions/index.js for implementation)
+                }
+                // Only update status field in friendRequests
+                await db.collection('friendRequests').doc(requestId).update({
+                  status: action === 'accept' ? 'accepted' : 'declined'
+                });
+
+                // Remove item from list
+                item.remove();
+
+                // If no more requests, show empty state
+                if (listContainer.children.length === 0) {
+                  listContainer.innerHTML = '<div class="list-group-item text-center text-muted">No friend requests</div>';
+                }
+              } catch (error) {
+                console.error('Error handling friend request:', error);
+                alert('Failed to process request. Please try again.');
+                btn.disabled = false;
+                btn.textContent = action === 'accept' ? 'Accept' : 'Decline';
+              }
+            });
+          });
+
+          listContainer.appendChild(item);
+        });
+      });
+    } catch (error) {
+      console.error('Error loading friend requests:', error);
+      listContainer.innerHTML = '<div class="list-group-item text-danger">Error loading friend requests</div>';
+    }
+  });
+}
+
+// --- Bootstrap Toast Helper ---
+function showToast(message, type = 'info') {
+  const toastContainer = document.getElementById('toastContainer');
+  if (!toastContainer) return;
+  const toast = document.createElement('div');
+  toast.className = `toast align-items-center text-bg-${type} border-0 show`;
+  toast.role = 'alert';
+  toast.ariaLive = 'assertive';
+  toast.ariaAtomic = 'true';
+  toast.innerHTML = `
+    <div class="d-flex">
+      <div class="toast-body">${message}</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+    </div>
+  `;
+  toastContainer.appendChild(toast);
+  setTimeout(() => toast.remove(), 4000);
+}
+
+// --- Friend Request Handlers ---
+async function handleAddFriend(targetUserUid) {
+  const currentUserUid = window.auth.currentUser?.uid;
+  if (!currentUserUid) {
+    showToast('You must be signed in to add friends.', 'danger');
+    return;
+  }
+  const result = await FirebaseAuth.sendFriendRequest(currentUserUid, targetUserUid);
+  if (result.success) {
+    showToast('Friend request sent!', 'success');
+  } else {
+    showToast('Failed to send friend request: ' + result.error, 'danger');
+  }
+}
+
+async function handleAcceptFriend(requesterUid) {
+  const currentUserUid = window.auth.currentUser?.uid;
+  const result = await FirebaseAuth.acceptFriendRequest(currentUserUid, requesterUid);
+  if (result.success) {
+    showToast('Friend request accepted!', 'success');
+    showFriendRequests();
+  } else {
+    showToast('Failed to accept friend request: ' + result.error, 'danger');
+  }
+}
+
+async function handleRejectFriend(requesterUid) {
+  const currentUserUid = window.auth.currentUser?.uid;
+  const result = await FirebaseAuth.rejectFriendRequest(currentUserUid, requesterUid);
+  if (result.success) {
+    showToast('Friend request rejected.', 'info');
+    showFriendRequests();
+  } else {
+    showToast('Failed to reject friend request: ' + result.error, 'danger');
+  }
+}
+
+// --- Render Friend Requests (Bootstrap List Group) ---
+async function showFriendRequests() {
+  if (!state.currentUser || !state.currentUser.uid) {
+    const container = document.getElementById('friendRequestsList');
+    if (container) {
+      container.innerHTML = '<div class="text-muted">Sign in to view friend requests.</div>';
+    }
+    const friendReqBadge = document.getElementById('friendReqCount');
+    if (friendReqBadge) {
+      friendReqBadge.textContent = 0;
+      friendReqBadge.className = 'badge text-bg-secondary';
+    }
+    return;
+  }
+  const profile = await FirebaseAuth.getCurrentUserProfile();
+  const container = document.getElementById('friendRequestsList');
+  if (!container) return;
+  container.innerHTML = '';
+  // Load friend requests from friendRequests collection
+  const requestsSnapshot = await db.collection('friendRequests')
+    .where('to', '==', state.currentUser.uid)
+    .where('status', '==', 'pending')
+    .get();
+
+  // Update badge tally using count of pending requests
+  const friendReqBadge = document.getElementById('friendReqCount');
+  const pendingCount = requestsSnapshot.size;
+  if (friendReqBadge) {
+    friendReqBadge.textContent = pendingCount;
+    friendReqBadge.className = pendingCount > 0 ? 'badge text-bg-success' : 'badge text-bg-secondary';
+  }
+
+  if (requestsSnapshot.empty) {
+    container.innerHTML = '<div class="text-muted">No pending friend requests.</div>';
+    return;
+  }
+
+  requestsSnapshot.forEach((doc) => {
+    const request = doc.data();
+    // Always fetch sender info for name/photo
+    db.collection('users').doc(request.from).get().then(userDoc => {
+      let avatar = '';
+      let name = '';
+      if (userDoc.exists) {
+        const user = userDoc.data();
+        avatar = user.avatar || '';
+        name = `${user.firstName || ''} ${user.lastName || ''}`.trim();
+      } else {
+        avatar = request.fromAvatar || '';
+        name = request.fromName || 'Unknown';
+      }
+      const item = document.createElement('div');
+      item.className = 'list-group-item d-flex align-items-center justify-content-between';
+      item.innerHTML = `
+        <div class="d-flex align-items-center gap-2">
+          <img src="${avatar}" alt="avatar" class="rounded-circle" style="width:32px;height:32px;object-fit:cover;">
+          <span>${name}</span>
+        </div>
+        <div>
+          <button class="btn btn-success btn-sm me-2" data-action="accept" data-request-id="${doc.id}" data-from-uid="${request.from}">Accept</button>
+          <button class="btn btn-outline-danger btn-sm" data-action="reject" data-request-id="${doc.id}" data-from-uid="${request.from}">Reject</button>
+        </div>
+      `;
+
+      // Accept/Reject handlers
+      item.querySelectorAll('[data-action]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const action = btn.dataset.action;
+          const requestId = btn.dataset.requestId;
+          const fromUid = btn.dataset.fromUid;
+          btn.disabled = true;
+          btn.textContent = action === 'accept' ? 'Accepted' : 'Rejected';
+          try {
+            if (action === 'accept') {
+              // Add each user to the other's friends array
+              await db.collection('users').doc(state.currentUser.uid).update({
+                friends: firebase.firestore.FieldValue.arrayUnion(fromUid)
+              });
+              await db.collection('users').doc(fromUid).update({
+                friends: firebase.firestore.FieldValue.arrayUnion(state.currentUser.uid)
+              });
+            }
+            // Only update friendRequests if allowed by rules
+            await db.collection('friendRequests').doc(requestId).update({
+              status: action === 'accept' ? 'accepted' : 'declined'
+            });
+            item.remove();
+            // Update badge tally after action
+            const newCount = container.children.length - 1;
+            if (friendReqBadge) {
+              friendReqBadge.textContent = newCount > 0 ? newCount : 0;
+              friendReqBadge.className = newCount > 0 ? 'badge text-bg-success' : 'badge text-bg-secondary';
+            }
+            if (container.children.length === 1) {
+              container.innerHTML = '<div class="text-muted">No pending friend requests.</div>';
+            }
+          } catch (error) {
+            console.error('Error handling friend request:', error);
+            btn.disabled = false;
+            btn.textContent = action === 'accept' ? 'Accept' : 'Reject';
+          }
+        });
+      });
+      container.appendChild(item);
+    });
+  });
+}
+
+// --- Call showFriendRequests on page load or after actions ---
+document.addEventListener('DOMContentLoaded', showFriendRequests);

@@ -1,11 +1,10 @@
-// Real-time News Feed Integration for TrueFew
-// Uses Currents API (currentsapi.services) for fetching news articles based on user interests
+// RSS News Feed Integration for TrueFew
+// Uses RSS feeds via a serverless proxy for fetching news articles based on user interests
+// No API keys needed - RSS feeds are free and have no rate limits!
 
 const NewsFeed = {
-  // Get your free API key at: https://currentsapi.services/en/register
-  // Free tier: 600 requests/day (plenty for personal use)
-  API_KEY: 'MdDM21wyOjxGsml45I6W4XVlchiyxERMIA-W4wRlzaQ_lwAe', // Currents API key
-  BASE_URL: 'https://api.currentsapi.services/v1',
+  // This client calls a serverless proxy at /api/news which aggregates RSS feeds
+  BASE_URL: '/api/news',
 
   // Map user interests to news topics/keywords
   interestToQuery: {
@@ -63,57 +62,38 @@ const NewsFeed = {
 
   // Fetch news articles for a specific interest
   async fetchByInterest(interest, pageSize = 20) {
-    const query = this.interestToQuery[interest] || interest;
-
-    // If API key isn't configured, avoid external requests and use the demo generator
-    if (!this.API_KEY) {
-      console.info('Currents API key not configured — using demo news feed.');
-      console.info('Get your free API key at: https://currentsapi.services/en/register');
-      return this.generateDemoArticles([interest]);
-    }
-
     try {
-      // Currents API uses /search endpoint for keyword searches
-      const url = `${this.BASE_URL}/search?` + new URLSearchParams({
-        keywords: query,
-        language: 'en',
-        apiKey: this.API_KEY
+      // Call the serverless proxy which aggregates RSS feeds
+      const url = `${this.BASE_URL}?` + new URLSearchParams({
+        interest: interest,
+        page_size: pageSize
       });
 
       const response = await fetch(url);
 
       if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          console.warn('Invalid Currents API key — using demo feed.');
-          console.info('Get your free API key at: https://currentsapi.services/en/register');
-          return this.generateDemoArticles([interest]);
-        }
-        if (response.status === 429) {
-          console.warn('Currents API rate limit exceeded — using demo feed.');
-          return this.generateDemoArticles([interest]);
-        }
-        console.error('Currents API error:', response.status);
+        console.warn(`RSS feed fetch failed (${response.status}) — using demo feed.`);
         return this.generateDemoArticles([interest]);
       }
 
       const data = await response.json();
 
-      // Currents API returns 'news' array instead of 'articles'
+      // RSS proxy returns 'news' array
       if (!data.news || data.news.length === 0) {
         console.info(`No news found for "${interest}" — using demo articles.`);
         return this.generateDemoArticles([interest]);
       }
 
-      // Map Currents API response to our format
+      // Map RSS response to our format
       return data.news.slice(0, pageSize).map(article => ({
         id: article.id || article.url,
         title: article.title,
-        source: article.author || 'Unknown Source',
+        source: article.author || 'News Source',
         url: article.url,
         time: new Date(article.published).getTime(),
         tag: interest,
-        image: article.image !== 'None' ? article.image : null,
-        description: article.description
+        image: article.image || null,
+        description: article.description || ''
       }));
     } catch (error) {
       console.error('Error fetching news:', error);
@@ -138,13 +118,8 @@ const NewsFeed = {
     return allArticles.slice(0, 120); // Keep max 120 articles
   },
 
-  // Alternative: Use free RSS feeds if API key not available
-  async fetchFromRSS(interests) {
-    // This is a fallback that uses a CORS proxy + RSS feeds
-    // For production, implement this on your backend
-    console.warn('Using demo news feed. Configure Currents API for real articles.');
-    return this.generateDemoArticles(interests);
-  },
+  // Note: RSS feeds are now the primary method (no API key needed)
+  // The backend proxy handles all RSS fetching and aggregation
 
   // Generate demo articles (fallback)
   generateDemoArticles(interests) {
@@ -232,12 +207,7 @@ const NewsFeed = {
   // Auto-refresh news every 10 minutes
   startAutoRefresh(interests, callback) {
     const refresh = async () => {
-      let articles;
-      if (this.API_KEY) {
-        articles = await this.fetchAllInterests(interests);
-      } else {
-        articles = this.generateDemoArticles(interests);
-      }
+      const articles = await this.fetchAllInterests(interests);
       callback(articles);
     };
 

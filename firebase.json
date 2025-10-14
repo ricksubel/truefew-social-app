@@ -1,4 +1,11 @@
 {
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "functions": {
+    "source": "functions"
+  },
   "hosting": {
     "public": ".",
     "ignore": [
@@ -22,6 +29,7 @@
       }
     ],
     "rewrites": [
+      { "source": "/api/news", "function": "newsProxy" },
       { "source": "**", "destination": "/index.html" }
     ]
   }
